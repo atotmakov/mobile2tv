@@ -1,0 +1,59 @@
+name: Android APK
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+
+      - name: Test the browser video scanner
+        run: node --test app/src/test/js/browser-scan.test.mjs
+
+      - name: Run unit tests and build the debug APK
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Verify the APK and record its checksum
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Mobile2TV-debug.apk
+          cd dist
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Mobile2TV-debug.apk
+          sha256sum Mobile2TV-debug.apk > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: Mobile2TV-debug-${{ github.run_number }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
