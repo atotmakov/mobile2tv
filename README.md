@@ -19,11 +19,11 @@ For a [Storyblocks clip](https://www.storyblocks.com/video/stock/gentle-ocean-wa
 
 <br clear="right">
 
-## Get a test APK
+## Install Mobile2TV
 
-Open [Android APK builds](https://github.com/atotmakov/mobile2tv/actions/workflows/android.yml), choose a successful run on `main`, and download **Mobile2TV-debug-…** under **Artifacts**. Extract the ZIP to get `Mobile2TV-debug.apk` and its SHA-256 checksum in `SHA256SUMS`.
+Open the [latest release](https://github.com/atotmakov/mobile2tv/releases/latest) and download the file ending in **-release.apk**. Its matching `.sha256` file contains the download checksum. If you installed a debug build, copy your saved link before uninstalling it. Android requires matching signing certificates for in-place updates.
 
-These are debug builds. Each GitHub runner generates its own debug signing key. Android requires matching signatures for an in-place update, so a CI build may conflict with an existing installation. For repeatable updates on your own phone, build locally with the same debug keystore.
+For a newer development build, open [Android APK builds](https://github.com/atotmakov/mobile2tv/actions/workflows/android.yml), select a successful run on `main`, and download the **Mobile2TV-…-release-…** artifact. Extract the ZIP to find the APK and checksum. The signing job verifies the same certificate used for the v0.2.4 release APK.
 
 ## Choose how to stream
 
@@ -70,7 +70,13 @@ node --test app/src/test/js/browser-scan.test.mjs
 
 In Windows PowerShell, replace `./gradlew` with `.\gradlew.bat`. The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
-[GitHub Actions](.github/workflows/android.yml) runs the browser and JVM tests, builds and verifies the APK, and keeps each successful artifact for 14 days. Pushes, pull requests and manual runs trigger the workflow.
+[GitHub Actions](.github/workflows/android.yml) runs the browser and debug JVM tests on pushes, pull requests and manual runs. Debug APKs are available for 14 days and use temporary debug keys.
+
+### Signed builds on GitHub Actions
+
+Push to `main` or choose **Actions → Android APK → Run workflow** on `main`. These runs also test and build the release variant. A separate runner signs the unsigned APK, checks the package, signature and alignment, then uploads the signed APK and checksum for 30 days. The unsigned intermediate expires after one day. Publishing a GitHub Release remains a separate step.
+
+The repository's `release` environment allows deployments only from the `main` branch. It holds two Actions secrets, `ANDROID_KEYSTORE_BASE64` for the Base64-encoded PKCS#12 keystore and `ANDROID_KEYSTORE_PASSWORD` for its password. The signing key alias is `mobile2tv`. Only the signing step receives these secrets. Keep an independent secure backup of the keystore and password. Never commit either file.
 
 For Android UI and network tests, start a Google APIs Pixel emulator with Wi-Fi enabled and run `./gradlew :app:connectedDebugAndroidTest`. The tests use a simulated DLNA renderer and local web fixtures. See the [validation notes and physical TV checks](specs/001-cast-web-video/quickstart.md).
 
